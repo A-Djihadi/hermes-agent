@@ -532,6 +532,15 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
   }, [])
 
   useEffect(() => {
+    // The Linux main process forwards Ctrl/Cmd+F because some compositors grab
+    // it before the renderer sees the keydown (#81727). Run the registered
+    // action, so the IPC path and the chord share one Settings-aware handler.
+    return window.hermesDesktop?.onOpenFindBarRequested?.(() => {
+      handlersRef.current['view.findInPage']?.()
+    })
+  }, [])
+
+  useEffect(() => {
     const stopF12Shortcut = window.hermesDesktop?.onF12Shortcut?.(input => {
       const target = document.activeElement ?? document.body ?? document.documentElement
       target.dispatchEvent(

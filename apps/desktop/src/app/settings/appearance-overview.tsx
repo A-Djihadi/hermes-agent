@@ -77,7 +77,11 @@ export function AppearanceOverview({ advanced, search }: AppearanceOverviewProps
         value={search.query}
       />
       {search.isSearching ? (
-        <SettingsPageSearchResults entries={search.results} query={search.query} />
+        <SettingsPageSearchResults
+          entries={search.results}
+          onSelect={() => search.setQuery('')}
+          query={search.query}
+        />
       ) : (
       <div className="appearance-overview" data-slot="appearance-overview">
         <section aria-label={t.settings.appearance.themeTitle} className="appearance-mode-section appearance-make-it-yours" id={settingElementId(ids.theme)}>

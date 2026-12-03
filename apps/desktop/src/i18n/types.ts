@@ -1303,7 +1303,6 @@ export interface Translations extends NoticeTranslations, BillingTranslations {
       menuPlaceholder: string
       menuLabel: string
       appearancePlaceholder: string
-      shortcutsPlaceholder: string
       advancedPlaceholder: string
       noResults: (query: string) => string
       searchAll: string

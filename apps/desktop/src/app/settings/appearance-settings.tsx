@@ -431,7 +431,7 @@ export function AppearanceSettings({ subpage }: AppearanceSettingsProps = {}) {
   const [showFeedback, setShowFeedback] = useState(false)
   // One query spans every sub-page: a hit names the page it lives on, and
   // clearing it drops the reader back on the page they were already viewing.
-  const entries = useMemo(() => appearanceSearchEntries(t, locale), [locale, t])
+  const entries = useMemo(() => appearanceSearchEntries(t, locale, redesign), [locale, redesign, t])
   const search = useSettingsPageSearch(entries)
 
   return (
@@ -1492,7 +1492,11 @@ function AppearanceSettingsDetail({ search, subpage }: AppearanceSettingsDetailP
         value={search.query}
       />
       {search.isSearching ? (
-        <SettingsPageSearchResults entries={search.results} query={search.query} />
+        <SettingsPageSearchResults
+          entries={search.results}
+          onSelect={() => search.setQuery('')}
+          query={search.query}
+        />
       ) : (
         content
       )}

@@ -5,8 +5,8 @@ import { settingSearchTargets } from './settings-manifest'
 import { type SettingsSearchEntry } from './settings-search'
 import { settingsSubpageForTarget, settingsSubpageIcon, settingsSubpages } from './subpages'
 
-/** Every searchable Appearance row, grouped by the sub-page it lives on. */
-export function appearanceSearchEntries(t: Translations, locale: string): SettingsSearchEntry[] {
+/** Every search entry for the appearance tabs; classic shell must not surface redesign-only rows. */
+export function appearanceSearchEntries(t: Translations, locale: string, portal: boolean): SettingsSearchEntry[] {
   const subpages = new Map(
     settingsSubpages('config:appearance').map(page => [
       page.id,
@@ -14,7 +14,7 @@ export function appearanceSearchEntries(t: Translations, locale: string): Settin
     ])
   )
 
-  return settingSearchTargets(t, true, locale)
+  return settingSearchTargets(t, portal, locale)
     .filter(target => target.view === 'config:appearance')
     .map(({ description, id, keywords, label, view }) => {
       const subpage = settingsSubpageForTarget(view, undefined, id)

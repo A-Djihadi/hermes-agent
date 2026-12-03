@@ -773,7 +773,7 @@ function CommandPaletteBody({ onExited }: { onExited: () => void }) {
   const go = useCallback((path: string) => () => navigateToWorkspacePage(navigate, path), [navigate])
 
   // The active agent's own settings pages: ⌘K is the settings search everywhere.
-  const agentSettingsItems = useAgentSettingsItems(go, locale, t)
+  const agentSettingsItems = useAgentSettingsItems(go, locale, t, portal)
 
   // Sessions: plain select = open beside what's already loaded (focus existing
   // tile/main, else a new tab — main only when it's a blank draft);
@@ -1317,7 +1317,9 @@ function CommandPaletteBody({ onExited }: { onExited: () => void }) {
       result.push({ heading: t.commandCenter.settingsFields, items: fieldItems })
     }
 
-    result.push({ heading: t.settings.pluginPages.agentSettings, items: agentSettingsItems })
+    if (portal && agentSettingsItems.length > 0) {
+      result.push({ heading: t.settings.pluginPages.agentSettings, items: agentSettingsItems })
+    }
 
     if (settingsCatalog.pluginEntries.length > 0) {
       result.push({
@@ -1450,7 +1452,9 @@ function CommandPaletteBody({ onExited }: { onExited: () => void }) {
         })
       }
 
-      result.push({ heading: t.settings.pluginPages.agentSettings, items: agentSettingsItems })
+      if (portal && agentSettingsItems.length > 0) {
+        result.push({ heading: t.settings.pluginPages.agentSettings, items: agentSettingsItems })
+      }
     }
 
     return result

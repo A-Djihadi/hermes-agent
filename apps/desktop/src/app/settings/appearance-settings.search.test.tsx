@@ -4,10 +4,12 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
+import { en } from '@/i18n/en'
 import { $commandPaletteOpen, $commandPalettePage, $commandPaletteSeed } from '@/store/command-palette'
 import { $shellChoice } from '@/store/shell-variant'
 import { ThemeProvider } from '@/themes/context'
 
+import { appearanceSearchEntries } from './appearance-search'
 import { AppearanceSettings } from './appearance-settings'
 
 const initialChoice = $shellChoice.get()
@@ -81,5 +83,26 @@ describe('Appearance page search', () => {
     expect($commandPaletteOpen.get()).toBe(true)
     expect($commandPalettePage.get()).toBe('settings')
     expect($commandPaletteSeed.get()).toBe('zzzz')
+  })
+
+  it('clears the query when a hit is chosen so the target page is revealed', () => {
+    renderPage('typography')
+
+    const field = screen.getByPlaceholderText('Search appearance…') as HTMLInputElement
+
+    fireEvent.change(field, { target: { value: 'backdrop' } })
+    fireEvent.click(screen.getByRole('button', { name: /Chat Backdrop/ }))
+
+    expect(field.value).toBe('')
+    expect(screen.queryByRole('heading', { name: 'Window & layout' })).toBeNull()
+    expect(screen.getByText('UI Scale')).toBeTruthy()
+  })
+
+  it('keeps redesign-only rows out of the classic shell', () => {
+    const classicIds = appearanceSearchEntries(en, 'en', false).map(entry => entry.id)
+    const redesignIds = appearanceSearchEntries(en, 'en', true).map(entry => entry.id)
+
+    expect(classicIds).not.toContain('setting:appearance.reading-width')
+    expect(redesignIds).toContain('setting:appearance.reading-width')
   })
 })

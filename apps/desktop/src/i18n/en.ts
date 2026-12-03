@@ -1544,7 +1544,6 @@ export const en: Translations = {
       menuPlaceholder: 'Search settings…',
       menuLabel: 'Search settings',
       appearancePlaceholder: 'Search appearance…',
-      shortcutsPlaceholder: 'Search shortcuts…',
       advancedPlaceholder: 'Search advanced…',
       noResults: (query: string) => `No settings match “${query}”`,
       searchAll: 'Search all settings',

@@ -779,6 +779,15 @@ function AdvancedPageSearch({
   placeholder: string
 }) {
   const search = useSettingsPageSearch(entries)
+  const { setQuery } = search
+
+  // Switching to another settings tab unmounts nothing (the panel is reused),
+  // so a stale query would filter the next advanced visit. Clear it on leave.
+  useEffect(() => {
+    if (!enabled) {
+      setQuery('')
+    }
+  }, [enabled, setQuery])
 
   if (!enabled) {
     return <>{children}</>
@@ -786,9 +795,9 @@ function AdvancedPageSearch({
 
   return (
     <>
-      <SettingsPageSearchField onChange={search.setQuery} placeholder={placeholder} value={search.query} />
+      <SettingsPageSearchField onChange={setQuery} placeholder={placeholder} value={search.query} />
       {search.isSearching ? (
-        <SettingsPageSearchResults entries={search.results} query={search.query} />
+        <SettingsPageSearchResults entries={search.results} onSelect={() => setQuery('')} query={search.query} />
       ) : (
         children
       )}

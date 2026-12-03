@@ -59,11 +59,13 @@ export function SettingsPageSearchField({ className, onChange, placeholder, valu
 
 interface SettingsPageSearchResultsProps {
   entries: readonly SettingsSearchEntry[]
+  /** Called when a hit is chosen, so the page can drop the query and reveal the target. */
+  onSelect?: () => void
   query: string
 }
 
 /** Hits grouped under the page (sub-page) they live on, each row deep-linking to that row. */
-export function SettingsPageSearchResults({ entries, query }: SettingsPageSearchResultsProps) {
+export function SettingsPageSearchResults({ entries, onSelect, query }: SettingsPageSearchResultsProps) {
   const navigate = useNavigate()
   const groups = useMemo(() => {
     const grouped = new Map<string, SettingsSearchEntry[]>()
@@ -100,7 +102,10 @@ export function SettingsPageSearchResults({ entries, query }: SettingsPageSearch
                 <button
                   className="flex w-full items-start gap-3 px-3 py-2 text-left transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none"
                   key={entry.id}
-                  onClick={() => navigate(`${SETTINGS_ROUTE}?${settingsSearchTargetQuery(entry.target)}`)}
+                  onClick={() => {
+                    onSelect?.()
+                    navigate(`${SETTINGS_ROUTE}?${settingsSearchTargetQuery(entry.target)}`)
+                  }}
                   type="button"
                 >
                   <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />

@@ -1,6 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { renderHook } from '@testing-library/react'
+import { createElement, type ReactNode } from 'react'
+import { MemoryRouter } from 'react-router'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { en } from '@/i18n/en'
+import { $activeGatewayProfile } from '@/store/profile'
+import { $settingsScopeOverride } from '@/store/settings-scope'
+
+import { useAgentSettingsItems } from '../command-palette/agent-settings-items'
 
 import { agentSettingsPageHref, agentSettingsSearchDestinations } from './search-destinations'
 
@@ -37,5 +44,62 @@ describe('agent settings in the settings palette', () => {
     const params = new URLSearchParams(href.split('?')[1])
 
     expect(params.get('tab')).toBe('agent:instructions')
+  })
+})
+
+function renderAgentItems(route: string, portal: boolean) {
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(MemoryRouter, { initialEntries: [route] }, children)
+  const paths: string[] = []
+  const { result } = renderHook(
+    () =>
+      useAgentSettingsItems(
+        path => {
+          paths.push(path)
+
+          return () => {}
+        },
+        'en',
+        en,
+        portal
+      ),
+    { wrapper }
+  )
+
+  return { items: result.current, paths }
+}
+
+describe('agent settings rows in the command palette', () => {
+  const originalActive = $activeGatewayProfile.get()
+
+  afterEach(() => {
+    $settingsScopeOverride.set(null)
+    $activeGatewayProfile.set(originalActive)
+  })
+
+  it('lists nothing in the classic shell', () => {
+    expect(renderAgentItems('/', false).items).toEqual([])
+  })
+
+  it('follows the active agent off Settings, ignoring a stale Applies to override', () => {
+    $activeGatewayProfile.set('active')
+    $settingsScopeOverride.set('stale')
+
+    const { items, paths } = renderAgentItems('/', true)
+
+    items[0].run()
+
+    expect(new URLSearchParams(paths[0].split('?')[1]).get('agentProfile')).toBe('active')
+  })
+
+  it('keeps the Applies to override on Settings', () => {
+    $activeGatewayProfile.set('active')
+    $settingsScopeOverride.set('scoped')
+
+    const { items, paths } = renderAgentItems('/settings?tab=config:model', true)
+
+    items[0].run()
+
+    expect(new URLSearchParams(paths[0].split('?')[1]).get('agentProfile')).toBe('scoped')
   })
 })

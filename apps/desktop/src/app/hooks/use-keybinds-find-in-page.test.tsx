@@ -106,3 +106,64 @@ describe('⌘F / Ctrl+F on Settings', () => {
     expect($commandPaletteOpen.get()).toBe(false)
   })
 })
+
+describe('main-process Ctrl+F IPC', () => {
+  const originalDesktop = window.hermesDesktop
+
+  afterEach(() => {
+    window.hermesDesktop = originalDesktop
+  })
+
+  function mountWithIpc(route: string) {
+    let request: (() => void) | undefined
+
+    window.hermesDesktop = {
+      onOpenFindBarRequested: (callback: () => void) => {
+        request = callback
+
+        return () => {
+          request = undefined
+        }
+      }
+    } as unknown as typeof window.hermesDesktop
+
+    const view = mount(route)
+
+    return { ...view, fireIpc: () => request?.() }
+  }
+
+  it('focuses the Settings page search exactly like the chord', () => {
+    const { fireIpc, unmount } = mountWithIpc('/settings?tab=appearance')
+    const input = inputFor(document.createElement('div'), 'settings')
+
+    fireIpc()
+    unmount()
+
+    expect(document.activeElement).toBe(input)
+    expect(input.selectionStart).toBe(0)
+    expect(input.selectionEnd).toBe('settings'.length)
+    expect($commandPaletteOpen.get()).toBe(false)
+    expect($findInPage.get().active).toBe(false)
+  })
+
+  it('opens the settings palette on a Settings page without page search', () => {
+    const { fireIpc, unmount } = mountWithIpc('/settings?tab=billing')
+
+    fireIpc()
+    unmount()
+
+    expect($commandPaletteOpen.get()).toBe(true)
+    expect($commandPalettePage.get()).toBe('settings')
+    expect($findInPage.get().active).toBe(false)
+  })
+
+  it('keeps the find bar for chats', () => {
+    const { fireIpc, unmount } = mountWithIpc('/')
+
+    fireIpc()
+    unmount()
+
+    expect($findInPage.get().active).toBe(true)
+    expect($commandPaletteOpen.get()).toBe(false)
+  })
+})
