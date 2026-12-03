@@ -69,7 +69,9 @@ def test_an_elevated_client_without_a_split_token_still_starts(tmp_path, monkeyp
     spawned = []
     monkeypatch.setattr(start.subprocess, "Popen", lambda *a, **k: spawned.append(a) or object())
     start.spawn_unmanaged_gateway(tmp_path / "profile", deadline=time.monotonic() + 5)
-    assert len(spawned) == 1
+    # Count gateway launches only: a module first imported on the way (provider discovery creating
+    # the home's dirs under the pinned elevation) runs its own `whoami` through the same Popen.
+    assert [argv for argv, *_ in spawned if "gateway" in argv] == [spawned[-1][0]]
 
 
 @pytest.mark.platforms("windows")

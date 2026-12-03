@@ -5,6 +5,10 @@ from pathlib import Path
 
 import pytest
 
+# Recovery imports these on its first payload; loaded here, so the traced peak below is the
+# recovery's own memory, not the import of their module trees.
+import gateway.session_transcript
+import persistence.conversation.messages
 from gateway import shutdown_flush
 
 
