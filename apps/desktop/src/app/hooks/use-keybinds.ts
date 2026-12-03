@@ -8,6 +8,7 @@ import { setTerminalTakeover } from '@/app/right-sidebar/store'
 import { toggleTerminalPane } from '@/app/right-sidebar/terminal/reveal-focus'
 import { closeActiveTerminal, createTerminal, cycleTerminal } from '@/app/right-sidebar/terminal/terminals'
 import { appViewForPath, isOverlayView } from '@/app/routes'
+import { focusSettingsPageSearch } from '@/app/settings/page-search-focus'
 import { goBack, historyForward } from '@/app/shell/history-position'
 import {
   activateTreeTabSlot,
@@ -440,9 +441,21 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
     'view.closeTab': () => void closeActiveTab(id => navigate(sessionRoute(id))),
     'view.reopenTab': reopenLastClosedTile,
     'view.findInPage': () => {
-      // Suppress on overlay routes so it doesn't collide with overlay-specific
-      // search surfaces (e.g. Settings search bar).
-      if (!isOverlayView(appViewForPath(location.pathname))) {
+      const view = appViewForPath(location.pathname)
+
+      // Settings owns ⌘F: focus the page's own search when it has one, else
+      // open the settings palette, so the chord never silently does nothing
+      // there (and never reaches the browser's native find).
+      if (view === 'settings') {
+        if (!focusSettingsPageSearch()) {
+          openCommandPalettePage('settings')
+        }
+
+        return
+      }
+
+      // Other overlays have their own search surfaces; chats keep the find bar.
+      if (!isOverlayView(view)) {
         openFindBar()
       }
     },

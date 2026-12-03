@@ -42,6 +42,7 @@ import { hermesConfigCacheWriter, useHermesConfigRecord } from '../hooks/use-con
 import { useOnProfileSwitch } from '../hooks/use-on-profile-switch'
 import { PanelEmpty } from '../overlays/panel'
 
+import { advancedSearchEntries as advancedSearchEntriesForPage } from './advanced-search'
 import { AgentConfigFields } from './agent-config-fields'
 import { type ConfigSettingsDraft, ConfigSettingsDraftContext } from './config-draft'
 import { ConfigField } from './config-field'
@@ -74,7 +75,13 @@ import { QuickEntrySettings } from './quick-entry-settings'
 import { SettingsCard, SettingsGroup, SettingsOverview } from './settings-card'
 import { NATIVE_CONTROL_OFFERED, SETTING_IDS, settingElementId } from './settings-manifest'
 import { useSettingsEditsActiveAgent } from './settings-owner-request'
+import {
+  SettingsPageSearchField,
+  SettingsPageSearchResults,
+  useSettingsPageSearch
+} from './settings-page-search'
 import { useSettingsPagesCopy } from './settings-pages-copy'
+import type { SettingsSearchEntry } from './settings-search'
 import { SharedMetricsSettings } from './shared-metrics-settings'
 import { openEnclosingDisclosures } from './use-deep-link-highlight'
 import { useSettingDeepLink } from './use-setting-deep-link'
@@ -218,7 +225,7 @@ function ConfigSettingsInner({
   importInputRef,
   scopeProfile
 }: ConfigSettingsProps & { scopeProfile: string | undefined }) {
-  const { t } = useI18n()
+  const { locale, t } = useI18n()
   const pages = useSettingsPagesCopy()
   const owner = useSettingsOwner()
   const redesign = usePortalShell()
@@ -574,6 +581,11 @@ function ConfigSettingsInner({
     </SettingsContent>
   )
 
+  const advancedSearchEntries = useMemo(
+    () => advancedSearchEntriesForPage({ activeSectionId, agentModel, compactAgent, config, locale, portal: redesign, schema, t }),
+    [activeSectionId, agentModel, compactAgent, config, locale, redesign, schema, t]
+  )
+
   if (!config || !schema) {
     return (
       <ConfigLoading
@@ -676,7 +688,7 @@ function ConfigSettingsInner({
     />
   )
 
-  return renderPage(
+  const pageContent = (
     <>
       {/* Device-local desktop prefs (not config.yaml) — they live here since
           keeping the machine awake and the global Quick Entry chord are both
@@ -734,6 +746,51 @@ function ConfigSettingsInner({
       ) : (
         // The redesign files a page's rows on one card (856:3439); classic keeps the plain list.
         <SettingsCard classicClassName="grid gap-1">{visibleFields.map(renderField)}</SettingsCard>
+      )}
+    </>
+  )
+
+  return renderPage(
+    <AdvancedPageSearch
+      enabled={isAdvancedSettingsPage(activeSectionId, compactAgent, agentModel)}
+      entries={advancedSearchEntries}
+      placeholder={t.settings.search.advancedPlaceholder}
+    >
+      {pageContent}
+    </AdvancedPageSearch>
+  )
+}
+
+function isAdvancedSettingsPage(activeSectionId: string, compactAgent: boolean, agentModel: boolean): boolean {
+  return activeSectionId === 'advanced' && !compactAgent && !agentModel
+}
+
+/** The Advanced page's index: a top-of-page field that replaces the groups with
+ *  matching rows, grouped by the sub-page each one lives on. */
+function AdvancedPageSearch({
+  children,
+  enabled,
+  entries,
+  placeholder
+}: {
+  children: ReactNode
+  enabled: boolean
+  entries: SettingsSearchEntry[]
+  placeholder: string
+}) {
+  const search = useSettingsPageSearch(entries)
+
+  if (!enabled) {
+    return <>{children}</>
+  }
+
+  return (
+    <>
+      <SettingsPageSearchField onChange={search.setQuery} placeholder={placeholder} value={search.query} />
+      {search.isSearching ? (
+        <SettingsPageSearchResults entries={search.results} query={search.query} />
+      ) : (
+        children
       )}
     </>
   )

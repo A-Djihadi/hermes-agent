@@ -1,6 +1,6 @@
 import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
-import { type ReactNode, useContext, useEffect, useState } from 'react'
+import { type ReactNode, useContext, useEffect, useMemo, useState } from 'react'
 
 import { useDebounced } from '@/app/hooks/use-debounced'
 import { LanguageSwitcher } from '@/components/language-switcher'
@@ -79,6 +79,7 @@ import { appearanceAdvancedCopy, type AppearanceAdvancedCopy, readingWidthLabels
 import { AppearanceExtraSlot } from './appearance-contrib'
 import { AppearanceOverview } from './appearance-overview'
 import { appearanceOverviewCopy } from './appearance-overview-copy'
+import { appearanceSearchEntries } from './appearance-search'
 import type { AppearanceSubpageId } from './appearance-subpages'
 import { ChatFontSetting } from './chat-font-setting'
 import { MODE_OPTIONS } from './constants'
@@ -92,6 +93,12 @@ import { MinimizeToTraySetting } from './minimize-to-tray-setting'
 import { PetSettings } from './pet-settings'
 import { ListRow, RowFootnoteAction, SectionHeading, SettingsContent, ToggleRow } from './primitives'
 import { NATIVE_CONTROL_OFFERED, SETTING_IDS, settingElementId } from './settings-manifest'
+import {
+  SettingsPageSearchField,
+  SettingsPageSearchResults,
+  type SettingsPageSearchState,
+  useSettingsPageSearch
+} from './settings-page-search'
 import { SimplifiedAgentFeedback } from './simplified-agent-feedback'
 import { TerminalFontSetting } from './terminal-font-setting'
 import { useSettingDeepLink } from './use-setting-deep-link'
@@ -420,14 +427,19 @@ interface AppearanceSettingsProps {
 
 export function AppearanceSettings({ subpage }: AppearanceSettingsProps = {}) {
   const redesign = usePortalShell()
+  const { locale, t } = useI18n()
   const [showFeedback, setShowFeedback] = useState(false)
+  // One query spans every sub-page: a hit names the page it lives on, and
+  // clearing it drops the reader back on the page they were already viewing.
+  const entries = useMemo(() => appearanceSearchEntries(t, locale), [locale, t])
+  const search = useSettingsPageSearch(entries)
 
   return (
     <InterfaceModeFeedbackContext value={{ showFeedback: showFeedback && !redesign, setShowFeedback }}>
       {redesign && (subpage === undefined || subpage === 'general') ? (
-        <AppearanceOverview advanced={<AppearanceAdvancedSettings />} />
+        <AppearanceOverview advanced={<AppearanceAdvancedSettings />} search={search} />
       ) : (
-        <AppearanceSettingsDetail subpage={subpage} />
+        <AppearanceSettingsDetail search={search} subpage={subpage} />
       )}
     </InterfaceModeFeedbackContext>
   )
@@ -1394,7 +1406,11 @@ export function AppearanceAdvancedSettings() {
   )
 }
 
-function AppearanceSettingsDetail({ subpage }: AppearanceSettingsProps) {
+interface AppearanceSettingsDetailProps extends AppearanceSettingsProps {
+  search: SettingsPageSearchState
+}
+
+function AppearanceSettingsDetail({ search, subpage }: AppearanceSettingsDetailProps) {
   const { t, isSavingLocale } = useI18n()
   const { showFeedback } = useContext(InterfaceModeFeedbackContext)!
   const metricsGate = useStore($desktopMetricsGate)
@@ -1468,5 +1484,18 @@ function AppearanceSettingsDetail({ subpage }: AppearanceSettingsProps) {
     </>
   )
 
-  return <SettingsContent>{content}</SettingsContent>
+  return (
+    <SettingsContent>
+      <SettingsPageSearchField
+        onChange={search.setQuery}
+        placeholder={t.settings.search.appearancePlaceholder}
+        value={search.query}
+      />
+      {search.isSearching ? (
+        <SettingsPageSearchResults entries={search.results} query={search.query} />
+      ) : (
+        content
+      )}
+    </SettingsContent>
+  )
 }

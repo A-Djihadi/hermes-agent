@@ -21,6 +21,11 @@ import { RedesignedInterfaceToggle } from './interface-mode-settings'
 import { ListRow, RowFootnoteAction, SettingsContent, ToggleRow } from './primitives'
 import { SettingsCard, SettingsDisclosure } from './settings-card'
 import { SETTING_IDS, settingElementId } from './settings-manifest'
+import {
+  SettingsPageSearchField,
+  SettingsPageSearchResults,
+  type SettingsPageSearchState
+} from './settings-page-search'
 import { forHost, useSettingsPagesCopy } from './settings-pages-copy'
 import { useSettingDeepLink } from './use-setting-deep-link'
 
@@ -28,9 +33,10 @@ const ids = SETTING_IDS.appearance
 
 interface AppearanceOverviewProps {
   advanced: ReactNode
+  search: SettingsPageSearchState
 }
 
-export function AppearanceOverview({ advanced }: AppearanceOverviewProps) {
+export function AppearanceOverview({ advanced, search }: AppearanceOverviewProps) {
   const { t, locale, isSavingLocale } = useI18n()
   const copy = appearanceOverviewCopy(locale)
   const pages = useSettingsPagesCopy()
@@ -65,6 +71,14 @@ export function AppearanceOverview({ advanced }: AppearanceOverviewProps) {
       <p className="appearance-overview-intro" data-slot="page-description">
         {copy.intro}
       </p>
+      <SettingsPageSearchField
+        onChange={search.setQuery}
+        placeholder={t.settings.search.appearancePlaceholder}
+        value={search.query}
+      />
+      {search.isSearching ? (
+        <SettingsPageSearchResults entries={search.results} query={search.query} />
+      ) : (
       <div className="appearance-overview" data-slot="appearance-overview">
         <section aria-label={t.settings.appearance.themeTitle} className="appearance-mode-section appearance-make-it-yours" id={settingElementId(ids.theme)}>
           <div className="global-settings-section-head">
@@ -147,6 +161,7 @@ export function AppearanceOverview({ advanced }: AppearanceOverviewProps) {
           {advanced}
         </SettingsDisclosure>
       </div>
+      )}
     </SettingsContent>
   )
 }

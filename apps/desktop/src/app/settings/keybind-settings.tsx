@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { DisclosureCaret } from '@/components/ui/disclosure-caret'
 import { Kbd, KbdCombo } from '@/components/ui/kbd'
-import { SearchField } from '@/components/ui/search-field'
 import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import {
@@ -35,6 +34,7 @@ import { HudModifierSettings } from './hud-modifier-settings'
 import { SettingsBreadcrumbContext, SettingsContent } from './primitives'
 import { ScreenshotSettings } from './screenshot-settings'
 import { SettingsCard, SettingsDisclosure, SettingsFooter, SettingsGroup, SettingsOverview } from './settings-card'
+import { SettingsPageSearchEmpty, SettingsPageSearchField } from './settings-page-search'
 import { forHost, useSettingsPagesCopy } from './settings-pages-copy'
 import { useSettingDeepLink } from './use-setting-deep-link'
 
@@ -129,6 +129,17 @@ function ShortcutSettings({ includeScreenshot }: { includeScreenshot: boolean })
     })
   }, [isSearching, query, k.actions])
 
+  const { hasMatches, primaryMatches, screenshotMatches } = shortcutSearchState({
+    actionLabels: t.keybinds.actions,
+    actions: filteredActions,
+    includeScreenshot,
+    isSearching,
+    primaryActions,
+    query,
+    readonly: filteredReadonly,
+    screenshotLabel: t.settings.screenshot.enabledTitle
+  })
+
   return (
     <SettingsContent>
       <SettingsOverview>
@@ -151,81 +162,66 @@ function ShortcutSettings({ includeScreenshot }: { includeScreenshot: boolean })
           )}
         </div>
 
-        {includeScreenshot &&
-          (!isSearching || t.settings.screenshot.enabledTitle.toLowerCase().includes(query.toLowerCase())) && (
-            <ScreenshotSettings />
-          )}
+        <SettingsPageSearchField onChange={setQuery} placeholder={k.search} value={query} />
 
-        <SettingsGroup meta={forHost(pages.savedHere)} title={pages.keybinds.bindings}>
-          {primaryActions.length > 0 && (
-            <SettingsCard className="global-shortcut-primary">
-              {primaryActions.map(action => (
-                <KeybindRow action={action} key={action.id} />
-              ))}
-            </SettingsCard>
-          )}
-          <SettingsDisclosure
-            count={actionList.length}
-            description={redesign ? pages.keybinds.allDesc : undefined}
-            title={redesign ? pages.keybinds.all : k.title}
-          >
-            <div className="pb-3">
-              <SearchField
-                aria-label={k.search}
-                containerClassName="w-full"
-                escapeClears
-                onChange={setQuery}
-                placeholder={k.search}
-                value={query}
-              />
-            </div>
+        {isSearching ? (
+          <ShortcutSearchResults
+            hasMatches={hasMatches}
+            includeScreenshot={includeScreenshot}
+            matchedActions={filteredActions ?? []}
+            matchedReadonly={filteredReadonly ?? []}
+            primaryMatches={primaryMatches}
+            query={query}
+            redesign={redesign}
+            screenshotMatches={screenshotMatches}
+          />
+        ) : (
+          <>
+            {includeScreenshot && <ScreenshotSettings />}
+            <SettingsGroup meta={forHost(pages.savedHere)} title={pages.keybinds.bindings}>
+              {primaryActions.length > 0 && (
+                <SettingsCard className="global-shortcut-primary">
+                  {primaryActions.map(action => (
+                    <KeybindRow action={action} key={action.id} />
+                  ))}
+                </SettingsCard>
+              )}
+              <SettingsDisclosure
+                count={actionList.length}
+                description={redesign ? pages.keybinds.allDesc : undefined}
+                title={redesign ? pages.keybinds.all : k.title}
+              >
+                <div className="px-2 py-1.5">
+                  {KEYBIND_CATEGORIES.map(category => {
+                    const actions = actionList.filter(
+                      action => action.category === category && action.id !== KEYBIND_PANEL_ACTION
+                    )
 
-            {isSearching ? (
-              <div className="px-2 py-1.5">
-                {filteredActions?.length === 0 && filteredReadonly?.length === 0 ? (
-                  <p className="px-2.5 py-4 text-center text-[0.82rem] text-muted-foreground">—</p>
-                ) : (
-                  <>
-                    {filteredActions?.map(action => (
-                      <KeybindRow action={action} key={action.id} />
-                    ))}
-                    {filteredReadonly?.map(shortcut => (
-                      <ReadonlyRow key={shortcut.id} shortcut={shortcut} />
-                    ))}
-                  </>
-                )}
-              </div>
-            ) : (
-              <div className="px-2 py-1.5">
-                {KEYBIND_CATEGORIES.map(category => {
-                  const actions = actionList.filter(
-                    action => action.category === category && action.id !== KEYBIND_PANEL_ACTION
-                  )
+                    const readonly = KEYBIND_READONLY.filter(shortcut => shortcut.category === category)
 
-                  const readonly = KEYBIND_READONLY.filter(shortcut => shortcut.category === category)
+                    if (actions.length === 0 && readonly.length === 0) {
+                      return null
+                    }
 
-                  if (actions.length === 0 && readonly.length === 0) {
-                    return null
-                  }
+                    const sectionOpen = !collapsed.has(category)
 
-                  const sectionOpen = !collapsed.has(category)
-
-                  return (
-                    <section key={category}>
-                      <CategoryHeader
-                        label={k.categories[category] ?? category}
-                        onToggle={() => toggleCategory(category)}
-                        open={sectionOpen}
-                      />
-                      {sectionOpen && actions.map(action => <KeybindRow action={action} key={action.id} />)}
-                      {sectionOpen && readonly.map(shortcut => <ReadonlyRow key={shortcut.id} shortcut={shortcut} />)}
-                    </section>
-                  )
-                })}
-              </div>
-            )}
-          </SettingsDisclosure>
-        </SettingsGroup>
+                    return (
+                      <section key={category}>
+                        <CategoryHeader
+                          label={k.categories[category] ?? category}
+                          onToggle={() => toggleCategory(category)}
+                          open={sectionOpen}
+                        />
+                        {sectionOpen && actions.map(action => <KeybindRow action={action} key={action.id} />)}
+                        {sectionOpen && readonly.map(shortcut => <ReadonlyRow key={shortcut.id} shortcut={shortcut} />)}
+                      </section>
+                    )
+                  })}
+                </div>
+              </SettingsDisclosure>
+            </SettingsGroup>
+          </>
+        )}
         {/* The desktop gestures Figma does not draw (HUD, screenshot) fold under Advanced so the page
             is one destination; classic keeps them as their own subpages. */}
         {/* Both gestures need the desktop bridge; a browser tab has neither, so no empty Advanced. */}
@@ -251,16 +247,133 @@ function ShortcutSettings({ includeScreenshot }: { includeScreenshot: boolean })
   )
 }
 
-function CategoryHeader({ label, onToggle, open }: { label: string; onToggle: () => void; open: boolean }) {
+interface ShortcutSearchOptions {
+  actionLabels: Record<string, string>
+  actions: KeybindActionMeta[] | null
+  includeScreenshot: boolean
+  isSearching: boolean
+  primaryActions: KeybindActionMeta[]
+  query: string
+  readonly: KeybindReadonly[] | null
+  screenshotLabel: string
+}
+
+interface ShortcutSearchState {
+  hasMatches: boolean
+  primaryMatches: KeybindActionMeta[]
+  screenshotMatches: boolean
+}
+
+/** The search-derived list for the Keyboard Shortcuts page. */
+function shortcutSearchState({
+  actionLabels,
+  actions,
+  includeScreenshot,
+  isSearching,
+  primaryActions,
+  query,
+  readonly,
+  screenshotLabel
+}: ShortcutSearchOptions): ShortcutSearchState {
+  const lower = query.toLowerCase()
+  const primaryMatches = isSearching
+    ? primaryActions.filter(action => {
+        const label = actionLabels[action.id] ?? action.label ?? action.id
+
+        return label.toLowerCase().includes(lower) || action.id.includes(lower)
+      })
+    : primaryActions
+
+  return {
+    hasMatches: primaryMatches.length > 0 || (actions?.length ?? 0) > 0 || (readonly?.length ?? 0) > 0,
+    primaryMatches,
+    screenshotMatches: !isSearching || screenshotLabel.toLowerCase().includes(lower)
+  }
+}
+
+interface ShortcutSearchResultsProps {
+  hasMatches: boolean
+  includeScreenshot: boolean
+  matchedActions: KeybindActionMeta[]
+  matchedReadonly: KeybindReadonly[]
+  primaryMatches: KeybindActionMeta[]
+  query: string
+  redesign: boolean
+  screenshotMatches: boolean
+}
+
+function ShortcutSearchResults({
+  hasMatches,
+  includeScreenshot,
+  matchedActions,
+  matchedReadonly,
+  primaryMatches,
+  query,
+  redesign,
+  screenshotMatches
+}: ShortcutSearchResultsProps) {
+  const { t } = useI18n()
+  const pages = useSettingsPagesCopy()
+  const k = t.keybinds
+
+  return (
+    <>
+      {includeScreenshot && screenshotMatches && <ScreenshotSettings />}
+      {!hasMatches && !(includeScreenshot && screenshotMatches) ? (
+        <SettingsPageSearchEmpty query={query} />
+      ) : hasMatches ? (
+        <SettingsGroup meta={forHost(pages.savedHere)} title={redesign ? pages.keybinds.all : k.title}>
+          <SettingsCard className="px-2 py-1">
+            {primaryMatches.map(action => (
+              <KeybindRow action={action} key={action.id} />
+            ))}
+            {KEYBIND_CATEGORIES.map(category => {
+              const actions = matchedActions.filter(
+                action => action.category === category && action.id !== KEYBIND_PANEL_ACTION
+              )
+              const readonly = matchedReadonly.filter(shortcut => shortcut.category === category)
+
+              if (actions.length === 0 && readonly.length === 0) {
+                return null
+              }
+
+              return (
+                <section key={category}>
+                  <CategoryHeader label={k.categories[category] ?? category} open />
+                  {actions.map(action => (
+                    <KeybindRow action={action} key={action.id} />
+                  ))}
+                  {readonly.map(shortcut => (
+                    <ReadonlyRow key={shortcut.id} shortcut={shortcut} />
+                  ))}
+                </section>
+              )
+            })}
+          </SettingsCard>
+        </SettingsGroup>
+      ) : null}
+    </>
+  )
+}
+
+function CategoryHeader({ label, onToggle, open }: { label: string; onToggle?: () => void; open: boolean }) {
+  const text = (
+    <span className="min-w-0 truncate text-[0.64rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
+      {label}
+    </span>
+  )
+
+  if (!onToggle) {
+    return <div className="flex w-fit min-w-0 items-center gap-1 px-2.5 pb-1 pt-3 leading-none">{text}</div>
+  }
+
   return (
     <button
       className="group/kbd-cat flex w-fit min-w-0 items-center gap-1 px-2.5 pb-1 pt-3 text-left leading-none"
       onClick={onToggle}
       type="button"
     >
-      <span className="min-w-0 truncate text-[0.64rem] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70">
-        {label}
-      </span>
+      {text}
       <DisclosureCaret
         className="text-(--ui-text-tertiary) opacity-0 transition group-hover/kbd-cat:opacity-100"
         open={open}
