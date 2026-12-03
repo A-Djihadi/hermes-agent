@@ -24,6 +24,7 @@ import {
   $portalProjectBackendSupport,
   $portalProjectExpanded,
   $portalProjectSessions,
+  activePortalProjects,
   agentPortalProjectsFor,
   backendProjectOwnerMapForAgent,
   claimPendingPortalProjectSession,
@@ -342,7 +343,7 @@ function buildAgentChatLimits(params: {
     }
 
     projectRowsOverhead += countExpandedProjectRows(
-      agentProjects.projects,
+      activePortalProjects(agentProjects.projects),
       params.expandedProjects,
       resolved.map,
       projectCounts
