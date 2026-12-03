@@ -168,6 +168,57 @@ describe('ToolDrawerBody', () => {
     expect(drawer()?.getAttribute('data-drawer-phase')).toBe('open')
   })
 
+  it('flushes the pinned resting height before collapsing so the curve runs to 0', () => {
+    const rect = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(
+      () =>
+        ({
+          bottom: 120,
+          height: 120,
+          left: 0,
+          right: 300,
+          top: 0,
+          width: 300,
+          x: 0,
+          y: 0,
+          toJSON: () => ({})
+        }) as DOMRect
+    )
+    const reflowHeights: string[] = []
+    const offsetHeight = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight')!
+
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        reflowHeights.push(this.style.height)
+
+        return offsetHeight.get?.call(this) ?? 0
+      }
+    })
+
+    try {
+      const { rerender } = render(<BodyHarness open={false} />)
+
+      rerender(<BodyHarness open />)
+      act(() => vi.runAllTimers())
+      expect(drawer()?.style.height).toBe('auto')
+
+      reflowHeights.length = 0
+      rerender(<BodyHarness open={false} />)
+      // Pinned to the painted height before the closing frame starts from it.
+      expect(drawer()?.style.height).toBe('120px')
+      expect(drawer()?.getAttribute('data-drawer-phase')).toBe('closing')
+
+      act(() => vi.advanceTimersByTime(0))
+      expect(drawer()?.style.height).toBe('0px')
+      // The browser resolved the pinned `120px` before being asked for 0, so
+      // `auto → 0px` could not collapse into a single frame.
+      expect(reflowHeights).toContain('120px')
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, 'offsetHeight', offsetHeight)
+      rect.mockRestore()
+    }
+  })
+
   it('hands focus back to the header toggle before the body becomes inert', () => {
     const { rerender } = render(<BodyHarness open={false} />)
 
