@@ -273,6 +273,15 @@ from tests._fixtures.model_peer import model_peer  # fixture registers here
 from tests._fixtures.platform_gating import _platforms_gate_reason, _reject_contradictory_platform_marks
 
 
+def _already_imported(name: str):
+    """*name*'s module when an earlier test imported it, else None (it holds no state yet).
+
+    Through the import system, not a bare ``sys.modules`` read: a thread an earlier test left
+    behind may still be executing the module, and the import lock waits for it to finish instead
+    of handing back a half-initialized module."""
+    return importlib.import_module(name) if name in sys.modules else None
+
+
 @pytest.fixture(autouse=True)
 def _hermetic_environment(tmp_path, tmp_path_factory, monkeypatch):
     """Blank out all credential/behavioral env vars so local and CI match.
@@ -422,8 +431,11 @@ def _hermetic_environment(tmp_path, tmp_path_factory, monkeypatch):
     # 5. Reset plugin singleton so tests don't leak plugins from
     #    ~/.hermes/plugins/ (which, per step 3, is now empty — but the
     #    singleton might still be cached from a previous test).
-    try:
-        import hermes_cli.plugins as _plugins_mod
+    #    Only a module an earlier test imported can hold that state: one
+    #    first imported later (in this test's body) starts clean, and the
+    #    next test's setup resets it here. Importing it just to reset it
+    #    cost ~30 ms in the files that never use plugins.
+    if (_plugins_mod := _already_imported("hermes_cli.plugins")) is not None:
         monkeypatch.setattr(_plugins_mod, "_plugin_manager", None)
         # Also clear the keyed per-home manager cache (and any plugin
         # submodules it left in sys.modules) so a manager built for a
@@ -432,8 +444,10 @@ def _hermetic_environment(tmp_path, tmp_path_factory, monkeypatch):
         # reset keeps this fixture the single source of plugin-state
         # hygiene rather than relying on path uniqueness.
         _plugins_mod._reset_plugin_managers_for_tests()
-    except Exception:
-        pass
+    elif (_auth_registry := _already_imported("hermes_cli.dashboard_auth.registry")) is not None:
+        # The full reset above also empties this registry; it can be
+        # imported (and filled) without hermes_cli.plugins.
+        _auth_registry.clear_providers()
     # Explicitly clear provider-specific base URL overrides that don't match
     # the generic credential-shaped env-var filter above.
     monkeypatch.delenv("GMI_API_KEY", raising=False)
@@ -1592,13 +1606,16 @@ def _moa_caches_isolated():
     monkeypatch resolvers and config paths, so a cache entry leaked from one
     test would poison the next. Clear both around every test.
     """
-    import agent.moa_loop as moa
-
-    moa._preset_cache.clear()
-    moa._runtime_cache.clear()
+    # Only an imported module can hold an entry, so a file that never touches
+    # MoA skips the ~80 ms agent.moa_loop import. A test that imports it in its
+    # body starts from empty caches; teardown clears what it left.
+    if (moa := _already_imported("agent.moa_loop")) is not None:
+        moa._preset_cache.clear()
+        moa._runtime_cache.clear()
     yield
-    moa._preset_cache.clear()
-    moa._runtime_cache.clear()
+    if (moa := _already_imported("agent.moa_loop")) is not None:
+        moa._preset_cache.clear()
+        moa._runtime_cache.clear()
 
 
 # ── Real-home tripwire (universal read/write guard) ──────────────────────────

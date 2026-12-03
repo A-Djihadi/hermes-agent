@@ -39,6 +39,9 @@ def homes(tmp_path, monkeypatch):
     from hermes_cli import auth_plugin_providers as app
     from hermes_cli.auth import PROVIDER_REGISTRY
 
+    # Discover the bundled providers before the snapshot below: run first inside a test, discovery
+    # would be undone by the teardown restore while staying marked done for the next test.
+    providers.list_providers()
     plugin_home, bare_home = tmp_path / "with_plugin", tmp_path / "bare"
     plugin = plugin_home / "plugins" / "model-providers" / SLUG
     plugin.mkdir(parents=True)
