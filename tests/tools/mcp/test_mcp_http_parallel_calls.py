@@ -33,6 +33,7 @@ class _HttpPair:
         self.pair = asyncio.Event()
         self.release = asyncio.Event()
         self.hold = False
+        self.pair_wait = 2.0
         self.loop = None
         server = MCPServer("parallel-probe")
 
@@ -48,7 +49,7 @@ class _HttpPair:
                     await self.release.wait()
                 else:
                     try:
-                        await asyncio.wait_for(self.pair.wait(), 0.3)
+                        await asyncio.wait_for(self.pair.wait(), self.pair_wait)
                     except TimeoutError:
                         pass  # serial controls must also finish successfully
                 await ctx.report_progress(1, 1, label)
@@ -139,6 +140,7 @@ def test_opted_in_streamable_http_calls_overlap_on_server(connected):
 ])
 def test_serial_controls_preserve_results(connected, options):
     http, connect = connected
+    http.pair_wait = 0.25  # serial control: peak == 1 cannot flake from runner delay
     server, handler = connect(**options)
     assert _pair(handler) == [{"result": "answer:a"}, {"result": "answer:b"}]
     assert http.peak == 1
@@ -180,6 +182,7 @@ def test_agent_batch_reaches_same_server_in_parallel(connected, bridge):
 @pytest.mark.parametrize("connected", ["sse", "fallback"], indirect=True)
 def test_legacy_sse_remains_serial(connected):
     http, connect = connected
+    http.pair_wait = 0.25  # serial control: peak == 1 cannot flake from runner delay
     server, handler = connect()
     assert _pair(handler) == [{"result": "answer:a"}, {"result": "answer:b"}]
     assert http.peak == 1
@@ -212,10 +215,12 @@ def test_adopted_connection_uses_callers_parallel_policy(connected, tmp_path, mo
         adopted, handler = connect(opt_in=not owner_parallel)
         assert adopted is owner
         assert _resolve_server_key("parallel-probe") == owner_key
+        http.pair_wait = 0.25 if owner_parallel else 2.0
         assert _pair(handler) == [{"result": "answer:a"}, {"result": "answer:b"}]
         assert http.peak == (1 if owner_parallel else 2)
     with profile("owner"):
         http.peak = 0
+        http.pair_wait = 2.0 if owner_parallel else 0.25
         assert _pair(handler) == [{"result": "answer:a"}, {"result": "answer:b"}]
         assert http.peak == (2 if owner_parallel else 1)
     assert len(core._servers) == 1
@@ -242,6 +247,7 @@ def test_serial_elicitation_keeps_each_callers_context_and_callback(connected, m
     from tools import terminal_tool
 
     http, connect = connected
+    http.pair_wait = 0.25  # serial control: peak == 1 cannot flake from runner delay
     server, handler = connect(elicitation=True)
     marker = contextvars.ContextVar("caller-marker")
     seen = []
@@ -338,7 +344,7 @@ async def probe(label: str) -> str:
     if active == 2:
         pair.set()
     try:
-        await asyncio.wait_for(pair.wait(), 0.3)
+        await asyncio.wait_for(pair.wait(), 2)
     except TimeoutError:
         pass
     active -= 1
