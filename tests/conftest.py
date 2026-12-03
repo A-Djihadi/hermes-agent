@@ -272,6 +272,12 @@ from tests._fixtures.live_system_guard import (
 )
 from tests._fixtures.model_peer import model_peer  # fixture registers here
 from tests._fixtures.platform_gating import _platforms_gate_reason, _reject_contradictory_platform_marks
+from tests._fixtures.pooled_hooks import (
+    flush_pooled_report,
+    maybe_shuffle_items,
+    record_collectreport,
+    record_logreport,
+)
 from tests._fixtures.pooled_state_reset import (
     capture_initial_singletons_before_test,
     install_importorskip_stub_guard,
@@ -287,6 +293,18 @@ install_importorskip_stub_guard()
 def pytest_runtest_teardown(item, nextitem):
     yield
     reset_test_state_after_teardown(item, nextitem)
+
+
+def pytest_runtest_logreport(report):
+    record_logreport(report)
+
+
+def pytest_collectreport(report):
+    record_collectreport(report)
+
+
+def pytest_sessionfinish(session, exitstatus):
+    flush_pooled_report()
 
 
 @pytest.fixture(autouse=True)
@@ -1425,6 +1443,7 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if item.get_closest_marker(_REQUIRES_WAL_MARK) is not None:
             item.add_marker(skip_marker)
+    maybe_shuffle_items(items)
 
 
 @pytest.fixture(autouse=True)
