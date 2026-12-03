@@ -151,10 +151,11 @@ async def probe(root, base, mode):
                     assert await asyncio.to_thread(model.blocked.wait, 15)
                     await send('human-follower', 'HUMAN_FIFO_FOLLOWER')
                     await wait_for(lambda: any(r['request_id'] == 'human-follower' for r in rows()))
+                    if mode != 'terminal':
+                        _make_loop_due(home, sid)
                     model.gate.touch()
-                    # Real cadence: process polls every five seconds; heartbeat interval is one minute.
-                    # Poll for the producer's commit instead of sleeping out the whole bound.
-                    deadline = time.monotonic() + (8 if mode == 'terminal' else 70)
+                    # Process watcher and loop wakeup ticker both poll on a 5-second cadence.
+                    deadline = time.monotonic() + (8 if mode == 'terminal' else 25)
                     while (time.monotonic() < deadline
                            and not any(r['principal_id'].startswith('automation:') for r in rows())):
                         await asyncio.sleep(.1)
@@ -196,6 +197,21 @@ async def probe(root, base, mode):
             proc.kill(); proc.wait(timeout=10)
         model.shutdown(); model.server_close()
 
+
+
+def _make_loop_due(home, sid):
+    """Verify ``/loop 1m`` persisted a future 60s schedule, then mark it due for the next watcher tick."""
+    db = sqlite3.connect(home / 'state.db')
+    try:
+        with db:
+            raw = db.execute('SELECT value FROM state_meta WHERE key = ?', ('loop:' + sid,)).fetchone()
+            assert raw is not None, 'loop state missing after /loop 1m'
+            state = json.loads(raw[0])
+            assert state['interval_seconds'] == 60.0 and state['next_due_at'] > time.time(), state
+            state['next_due_at'] = time.time() - 1.0
+            db.execute('UPDATE state_meta SET value = ? WHERE key = ?', (json.dumps(state), 'loop:' + sid))
+    finally:
+        db.close()
 
 
 async def _change_loop(mode, send, wait_for, outgoing, home, sid):

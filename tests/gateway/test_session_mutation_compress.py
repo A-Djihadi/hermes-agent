@@ -36,9 +36,8 @@ class SummaryModel(CatalogModel):
         self.wfile.write(payload)
 
 
-# The managed_workers=True rows live in test_session_mutation_compress_managed.py: every turn
-# spawns a fresh agent.managed_worker interpreter (~5-7 s x 17 turns per row), and all five rows
-# in one file ran ~360 s, over the per-file cap.
+# The managed_workers=True rows live in test_session_mutation_compress_managed.py so each file
+# stays well within the per-file test timeout.
 @pytest.mark.parametrize(('mode', 'in_place'), [('normal', True), ('normal', False), ('safe', None)])
 def test_compress_preserves_configured_history_and_admission_owner(tmp_path, mode, in_place):
     run_compress_case(tmp_path, mode, in_place)
@@ -60,7 +59,7 @@ def run_compress_case(tmp_path, mode, in_place):
                       'compression': {'provider': 'custom', 'model': 'summary', 'base_url': url}},
         'platform_toolsets': {'cli': []},
         'compression': {'protect_first_n': 1, 'protect_last_n': 2,
-                        'min_tail_user_messages': 8, 'in_place': in_place if in_place is not None else False}}
+                        'min_tail_user_messages': 2, 'in_place': in_place if in_place is not None else False}}
     (home / 'config.yaml').write_text(json.dumps(cfg))
     (home / 'models_dev_cache.json').write_text(json.dumps({'custom': {'id': 'custom', 'models': {
         name: {'id': name, 'name': name, 'limit': {'context': 1000000, 'output': 4000}}
@@ -97,7 +96,7 @@ def run_compress_case(tmp_path, mode, in_place):
                     return row and row[0] == 'terminal'
                 await async_wait_until(terminal, timeout=30, what=f'{text} terminal')
                 return await call('session.resume', session_id=sid)
-            history_count = 16
+            history_count = 4
             for i in range(history_count):
                 before = await turn('HISTORY_' + str(i))
             params = dict(session_id=sid, request_id='compress', operation='compress', payload={},

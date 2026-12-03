@@ -48,7 +48,7 @@ class _HttpPair:
                     await self.release.wait()
                 else:
                     try:
-                        await asyncio.wait_for(self.pair.wait(), 2)
+                        await asyncio.wait_for(self.pair.wait(), 0.3)
                     except TimeoutError:
                         pass  # serial controls must also finish successfully
                 await ctx.report_progress(1, 1, label)
@@ -94,7 +94,7 @@ def connected(request):
 
     def connect(*, opt_in=True, elicitation=False, sampling=False, tool_search="auto"):
         cfg = {"url": http.url, "elicitation": {"enabled": elicitation},
-               "sampling": {"enabled": sampling}, "keepalive_interval": 0}
+               "sampling": {"enabled": sampling}, "keepalive_interval": 0, "skip_preflight": True}
         if transport == "sse":
             cfg["transport"] = "sse"
         if opt_in is not None:
@@ -338,7 +338,7 @@ async def probe(label: str) -> str:
     if active == 2:
         pair.set()
     try:
-        await asyncio.wait_for(pair.wait(), 2)
+        await asyncio.wait_for(pair.wait(), 0.3)
     except TimeoutError:
         pass
     active -= 1

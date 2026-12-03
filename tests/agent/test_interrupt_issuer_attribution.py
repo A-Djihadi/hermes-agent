@@ -117,6 +117,7 @@ def test_soft_interrupt_with_tool_reason_is_attributed_to_the_system():
         with (
             patch("agent.terminal_approval_batch.take_prepared_call", return_value=prepared),
             patch.object(te, "_resolve_sequential_tool_timeout", return_value=0.05),
+            patch("agent.tool_executor_deadline.declared_deadline_floor", return_value=None),
             patch.object(te, "_emit_terminal_post_tool_call"),
         ):
             te._run_sequential_tool_execution_middleware(
