@@ -761,7 +761,11 @@ function ConfigSettingsInner({
   )
 }
 
-function isAdvancedSettingsPage(activeSectionId: string, compactAgent: boolean, agentModel: boolean): boolean {
+function isAdvancedSettingsPage(
+  activeSectionId: string,
+  compactAgent: boolean | undefined,
+  agentModel: boolean | undefined
+): boolean {
   return activeSectionId === 'advanced' && !compactAgent && !agentModel
 }
 

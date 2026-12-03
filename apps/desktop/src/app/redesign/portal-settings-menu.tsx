@@ -1,5 +1,5 @@
 import { useStore } from '@nanostores/react'
-import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type KeyboardEvent as ReactKeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 import { Button } from '@/components/ui/button'
@@ -73,7 +73,7 @@ export function PortalSettingsMenu({ active, renderStatus }: PortalSettingsMenuP
     openCommandPalettePage('settings', seed)
   }
 
-  const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+  const onMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const items = [...(menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])]
 
     if (items.length === 0) {
@@ -98,7 +98,7 @@ export function PortalSettingsMenu({ active, renderStatus }: PortalSettingsMenuP
       // Type-to-search: the menu is chrome, not a field, so the first printable
       // key hands over to the palette with that character, exactly like typing
       // on a Settings page.
-      const char = typeToFocusChar(event)
+      const char = typeToFocusChar(event.nativeEvent)
 
       if (char && char !== ' ') {
         event.preventDefault()

@@ -8,8 +8,8 @@ import { settingsSubpageForTarget, settingsSubpageIcon, settingsSubpages } from 
 
 interface AdvancedSearchOptions {
   activeSectionId: string
-  agentModel: boolean
-  compactAgent: boolean
+  agentModel?: boolean
+  compactAgent?: boolean
   config: HermesConfigRecord | null
   locale: string
   portal: boolean
