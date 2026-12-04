@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Optional
 
 from hermes_cli import kanban_db as kb
+from hermes_cli.kanban_db_live import run_live_usage
 from hermes_cli import kanban_db_connect as kbc
 from hermes_cli import kanban_db_dispatch as kbd
 from hermes_cli import kanban_db_workspace as kbw
@@ -471,6 +472,11 @@ def _print_section(title: str, lines) -> None:
         print(line)
 
 
+def _run_dicts_with_live_usage(runs) -> list[dict]:
+    """Run dicts for ``--json``: the usual fields plus the linked session's live usage."""
+    return [{**_obj_dict(r, _SHOW_RUN_FIELDS), "live_usage": run_live_usage(r)} for r in runs]
+
+
 def _cmd_show(args: argparse.Namespace) -> int:
     rsk, rc = _run_state_kwargs(args, "show")
     if rc:
@@ -496,7 +502,7 @@ def _cmd_show(args: argparse.Namespace) -> int:
             "task": _task_to_dict(task), "latest_summary": latest_summary, "parents": parents, "children": children,
             "comments": [_obj_dict(c, ("author", "body", "created_at")) for c in comments],
             "events": [_obj_dict(e, ("kind", "payload", "created_at", "run_id")) for e in events],
-            "runs": [_obj_dict(r, _SHOW_RUN_FIELDS) for r in runs],
+            "runs": _run_dicts_with_live_usage(runs),
         })
         return 0
 
