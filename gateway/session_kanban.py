@@ -103,6 +103,7 @@ async def run_task(connection, params):
                                    trusted_policy=policy, trusted_secrets=private)
     from hermes_cli.kanban_db_connect import connect_closing
     from hermes_cli import kanban_db as kb
+    from hermes_cli.kanban_db_live import stamp_run_worker_session
     import os
     import psutil
     from hermes_cli.process_identity import worker_birth
@@ -128,6 +129,9 @@ async def run_task(connection, params):
                     {'db': owner_db, 'session_id': ref.session_id,
                      'request_id': request_id, 'pid': os.getpid(), 'birth': worker_birth(psutil.Process())},
                     run_id=task.current_run_id)
+                # Link the run to its worker session as soon as the session exists, so a live
+                # cost lookup can read ``sessions.estimated_cost_usd`` while the run is running.
+                stamp_run_worker_session(conn, task.current_run_id, ref.session_id)
     from gateway.session_runtime_workers import tracked_write
     await tracked_write(authority, admit_claim)
     await connection.resume(ref, {})
