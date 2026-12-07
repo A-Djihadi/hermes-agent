@@ -553,6 +553,35 @@ def test_watermark_excludes_a_members_old_input_and_own_reply(
     assert "Old answer." not in next_task.payload["prompt"]
 
 
+def test_settle_whose_discussion_left_the_projection_uses_its_own_message(
+    room_db: tuple[Path, dict],
+):
+    """A settle outlives the user event its discussion named.
+
+    A newer message in the same thread re-points it, and the policy projection keeps only the
+    current source event, so the derivation has no ``seq`` to compare against. It must fall back
+    to the member's own message instead of raising (production room blocked by
+    ``turn.settled references no matching user discussion``).
+    """
+    db, room = room_db
+    _append_user(db, event_id="user-1", text="Old request.")
+    first = _settle_next(room, db, text="Old answer.")
+    _append_user(db, event_id="user-2", text="New request.")
+
+    projection = [event for event in _events(db) if event["event_id"] != "user-1"]
+    watermark = discussion.derive_member_watermarks(
+        room,
+        projection,
+        local_profiles=LOCAL_PROFILES,
+    )[("thread-1", first.member.member_id)]
+    assert watermark == max(
+        event["seq"]
+        for event in projection
+        if event["kind"] == "message.member"
+        and event["payload"]["task_id"] == first.identity.task_id
+    )
+
+
 def test_newer_same_thread_user_event_cancels_a_late_result(
     room_db: tuple[Path, dict],
 ):

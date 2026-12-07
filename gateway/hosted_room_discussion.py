@@ -546,9 +546,11 @@ def _derive_member_watermarks(events: Sequence[_ValidatedEvent]) -> dict[tuple[s
                 raise DiscussionValidationError("turn.settled references no matching member message")
             discussion_seq = next((candidate.seq for candidate in events
                                    if candidate.event_id == event.payload["discussion_event_id"]), None)
-            if discussion_seq is None:
-                raise DiscussionValidationError("turn.settled references no matching user discussion")
-            if watermark >= discussion_seq:
+            # Un settle peut survivre à l'évènement user que sa discussion nommait : un message
+            # plus récent du même fil re-pointe le thread et la projection ne conserve que la
+            # source courante, donc la comparaison ci-dessous n'a plus de seq. Le membre a de
+            # toute façon vu son propre message, ce que cette branche établit déjà.
+            if discussion_seq is None or watermark >= discussion_seq:
                 watermark = max(watermark, message.seq)
         watermarks[key] = max(watermarks.get(key, 0), watermark)
     return watermarks
